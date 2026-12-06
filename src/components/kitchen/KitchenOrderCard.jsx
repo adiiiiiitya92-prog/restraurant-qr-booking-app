@@ -11,13 +11,14 @@ import {
   Loader2,
   UtensilsCrossed,
   MoreVertical,
+  ReceiptText,
 } from 'lucide-react';
 import { DietaryBadge, StatusBadge } from '../common/Badge';
 import { formatTime, getElapsedMinutes, formatOrderNumber } from '../../utils/formatters';
 import { updateOrderStatus } from '../../services/firestoreService';
 import { useToast } from '../../context/ToastContext';
 
-export function KitchenOrderCard({ order, onPrint }) {
+export function KitchenOrderCard({ order, onPrint, onPrintBill }) {
   const { showToast } = useToast();
   const [elapsed, setElapsed] = useState(() => getElapsedMinutes(order.createdAt));
   const [updating, setUpdating] = useState(false);
@@ -173,11 +174,21 @@ export function KitchenOrderCard({ order, onPrint }) {
       <div className="p-4 pt-3 bg-slate-50/50 dark:bg-slate-800/30 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
         <button
           onClick={() => onPrint(order)}
-          title="Print KOT Receipt"
+          title="Print KOT (kitchen slip)"
           className="p-2.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl border border-slate-200 dark:border-slate-700 transition-colors shadow-xs shrink-0"
         >
           <Printer className="w-4 h-4" />
         </button>
+
+        {onPrintBill && (
+          <button
+            onClick={() => onPrintBill(order)}
+            title="Print customer bill"
+            className="p-2.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl border border-slate-200 dark:border-slate-700 transition-colors shadow-xs shrink-0"
+          >
+            <ReceiptText className="w-4 h-4" />
+          </button>
+        )}
 
         {order.status === 'pending' && (
           <button
