@@ -5,3 +5,15 @@ export const BRAND = {
   shortName: 'Junio 8',
   tagline: 'Play · Sip · Conquer',
 };
+
+// Printed on customer bills. Set these in .env / Vercel env (VITE_BILL_*) once the
+// café confirms them. GSTIN: only print it (and split CGST/SGST) if the café is
+// actually GST-registered.
+const env = import.meta.env;
+export const BILL = {
+  address: env.VITE_BILL_ADDRESS || 'Trimurti Nagar, Nagpur',
+  phone: env.VITE_BILL_PHONE || '',
+  gstin: (env.VITE_BILL_GSTIN || '').trim().toUpperCase(),
+  fssai: env.VITE_BILL_FSSAI || '',
+  footer: env.VITE_BILL_FOOTER || 'Thank you! Visit again.',
+};

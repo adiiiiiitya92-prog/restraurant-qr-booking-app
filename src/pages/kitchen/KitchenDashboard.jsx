@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Navbar } from '../../components/common/Navbar';
 import { KitchenOrderCard } from '../../components/kitchen/KitchenOrderCard';
 import { WaiterCallBanner } from '../../components/kitchen/WaiterCallBanner';
-import { KOTPrintSlip } from '../../components/kitchen/KOTPrintSlip';
+import { useReceiptPrinter } from '../../hooks/useReceiptPrinter';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { subscribeAllOrders, subscribeActiveWaiterCalls } from '../../services/firestoreService';
 import { useSoundAlert } from '../../hooks/useSoundAlert';
@@ -29,7 +29,7 @@ export function KitchenDashboard() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('active'); // 'active' | 'pending' | 'preparing' | 'ready' | 'served' | 'all'
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [printOrder, setPrintOrder] = useState(null);
+  const { printKOT, printBill, printSlot } = useReceiptPrinter();
 
   // Track previous order counts to trigger sound chimes
   const prevOrderCountRef = useRef(0);
@@ -85,13 +85,6 @@ export function KitchenDashboard() {
     return () => unsubscribe();
   }, [soundEnabled, playWaiterCallChime, showToast]);
 
-  const handlePrintKOT = (order) => {
-    setPrintOrder(order);
-    setTimeout(() => {
-      window.print();
-    }, 150);
-  };
-
   // Filtered orders list
   const filteredOrders = allOrders.filter((o) => {
     const st = (o.status || '').toLowerCase();
@@ -110,8 +103,8 @@ export function KitchenDashboard() {
     <div className="min-h-screen bg-slate-50 text-slate-950 pb-20 selection:bg-brand-500 selection:text-white">
       <Navbar />
 
-      {/* Hidden print area for 80mm thermal receipt KOT */}
-      <KOTPrintSlip order={printOrder} />
+      {/* Hidden 80mm print slip (KOT or customer bill), only while printing */}
+      {printSlot}
 
       {/* Top KDS Control Bar */}
       <div className="bg-paper border-b border-slate-200 py-4 px-4 sm:px-6 lg:px-8">
@@ -260,7 +253,7 @@ export function KitchenDashboard() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
             {filteredOrders.map((order) => (
-              <KitchenOrderCard key={order.id} order={order} onPrint={handlePrintKOT} />
+              <KitchenOrderCard key={order.id} order={order} onPrint={printKOT} onPrintBill={printBill} />
             ))}
           </div>
         )}

@@ -44,15 +44,16 @@
   scrollbar-width: none;
 }
 
-/* Thermal Printer KOT (Kitchen Order Ticket) Print Styling */
+/* Thermal printer slips: KOT (Kitchen Order Ticket) and customer bill */
 @media print {
   body * {
     visibility: hidden;
   }
-  #kot-print-area, #kot-print-area * {
+  #kot-print-area, #kot-print-area *,
+  .print-area, .print-area * {
     visibility: visible;
   }
-  #kot-print-area {
+  #kot-print-area, .print-area {
     position: absolute;
     left: 0;
     top: 0;

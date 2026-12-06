@@ -8,6 +8,9 @@ import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { subscribeAllOrders, updateOrderStatus } from '../../services/firestoreService';
 import { formatCurrency, formatDateTime, formatOrderNumber } from '../../utils/formatters';
 import { useToast } from '../../context/ToastContext';
+import { useReceiptPrinter } from '../../hooks/useReceiptPrinter';
+import { buildBill, isBillable } from '../../utils/bill';
+import { parseTimestamp } from '../../utils/formatters';
 import {
   Search,
   Filter,
@@ -17,6 +20,8 @@ import {
   Clock,
   QrCode,
   CheckCircle2,
+  ReceiptText,
+  X,
 } from 'lucide-react';
 
 export function AdminOrders() {
@@ -29,6 +34,9 @@ export function AdminOrders() {
   const [selectedTable, setSelectedTable] = useState('all');
   const [activeModalOrder, setActiveModalOrder] = useState(null);
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
+  // Orders ticked for one combined bill (e.g. everything Table 3 ordered this visit).
+  const [billIds, setBillIds] = useState(() => new Set());
+  const { printBill, printSlot } = useReceiptPrinter();
 
   useEffect(() => {
     const unsubscribe = subscribeAllOrders((data) => {
@@ -72,6 +80,31 @@ export function AdminOrders() {
     return matchesStatus && matchesTable && matchesSearch;
   });
 
+  const toggleBill = (id) =>
+    setBillIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  // "Bill this table": every non-cancelled order of the chosen table placed today.
+  const selectTableToday = () => {
+    const today = new Date().toDateString();
+    const ids = orders
+      .filter((o) => String(o.tableNumber) === String(selectedTable) && isBillable(o))
+      .filter((o) => parseTimestamp(o.createdAt).toDateString() === today)
+      .map((o) => o.id);
+    if (!ids.length) {
+      showToast(`Table #${selectedTable} has no orders today`, 'info');
+      return;
+    }
+    setBillIds(new Set(ids));
+  };
+
+  const billOrders = orders.filter((o) => billIds.has(o.id) && isBillable(o));
+  const billPreview = buildBill(billOrders);
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 pb-20 text-slate-900 dark:text-white">
       <Navbar />
@@ -113,6 +146,17 @@ export function AdminOrders() {
               <option value="cancelled">Cancelled</option>
             </select>
 
+            {selectedTable !== 'all' && (
+              <button
+                type="button"
+                onClick={selectTableToday}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold"
+              >
+                <ReceiptText className="w-3.5 h-3.5" />
+                Bill Table #{selectedTable} (today)
+              </button>
+            )}
+
             {/* Table Filter */}
             <select
               value={selectedTable}
@@ -148,6 +192,7 @@ export function AdminOrders() {
               <table className="w-full text-xs text-left">
                 <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-extrabold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
                   <tr>
+                    <th className="p-4 w-10" title="Tick orders to print them on one bill">Bill</th>
                     <th className="p-4">Order Reference</th>
                     <th className="p-4">Table</th>
                     <th className="p-4">Items Summary</th>
@@ -166,6 +211,16 @@ export function AdminOrders() {
                         key={order.id}
                         className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
                       >
+                        <td className="p-4">
+                          <input
+                            type="checkbox"
+                            aria-label={`Add ${orderNumDisplay} to bill`}
+                            checked={billIds.has(order.id)}
+                            disabled={!isBillable(order)}
+                            onChange={() => toggleBill(order.id)}
+                            className="w-4 h-4 accent-brand-500 cursor-pointer disabled:cursor-not-allowed"
+                          />
+                        </td>
                         <td className="p-4">
                           <span className="font-extrabold font-mono text-slate-900 dark:text-white">
                             {orderNumDisplay}
@@ -242,6 +297,38 @@ export function AdminOrders() {
           </div>
         )}
       </main>
+
+      {/* Combined bill bar */}
+      {billOrders.length > 0 && (
+        <div className="fixed bottom-4 inset-x-4 z-40 flex justify-center no-print">
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-2xl bg-slate-900 text-white shadow-xl text-xs">
+            <span className="font-bold">
+              {billOrders.length} order{billOrders.length > 1 ? 's' : ''} · Table {billPreview.tables.join(', ') || '?'} ·{' '}
+              {formatCurrency(billPreview.grandTotal)}
+            </span>
+            {billPreview.tables.length > 1 && (
+              <span className="text-amber-300 font-bold">Different tables selected!</span>
+            )}
+            <button
+              type="button"
+              onClick={() => printBill(billOrders)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 font-bold"
+            >
+              <ReceiptText className="w-3.5 h-3.5" />
+              Print Bill
+            </button>
+            <button
+              type="button"
+              onClick={() => setBillIds(new Set())}
+              title="Clear selection"
+              className="p-1.5 rounded-lg hover:bg-white/10"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+      {printSlot}
 
       {/* Order Details Modal */}
       <OrderDetailModal

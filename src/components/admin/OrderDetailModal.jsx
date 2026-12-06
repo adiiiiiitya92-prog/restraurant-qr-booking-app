@@ -5,10 +5,13 @@ import { StatusBadge, DietaryBadge } from '../common/Badge';
 import { formatCurrency, formatDateTime, formatOrderNumber } from '../../utils/formatters';
 import { updateOrderStatus } from '../../services/firestoreService';
 import { useToast } from '../../context/ToastContext';
+import { useReceiptPrinter } from '../../hooks/useReceiptPrinter';
+import { ReceiptText, Printer } from 'lucide-react';
 
 export function OrderDetailModal({ isOpen, onClose, order }) {
   const { showToast } = useToast();
   const [updating, setUpdating] = useState(false);
+  const { printBill, printKOT, printSlot } = useReceiptPrinter();
 
   if (!order) return null;
 
@@ -135,6 +138,28 @@ export function OrderDetailModal({ isOpen, onClose, order }) {
           </div>
         </div>
 
+        {/* Print */}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => printBill(order)}
+            disabled={order.status === 'cancelled'}
+            title={order.status === 'cancelled' ? 'Cancelled orders are not billed' : 'Print customer bill'}
+            className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold disabled:opacity-40"
+          >
+            <ReceiptText className="w-4 h-4" />
+            Print Bill
+          </button>
+          <button
+            type="button"
+            onClick={() => printKOT(order)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <Printer className="w-4 h-4" />
+            KOT
+          </button>
+        </div>
+
         {/* Manual Status Override Control */}
         <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -159,6 +184,7 @@ export function OrderDetailModal({ isOpen, onClose, order }) {
           </div>
         </div>
       </div>
+      {printSlot}
     </Modal>
   );
 }
